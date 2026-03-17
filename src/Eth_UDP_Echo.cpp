@@ -5,7 +5,7 @@
 #include <EthernetUdp.h> // UDP通信用
 
 // -------------------------------------------------
-// ハードウェア設定 (Core2 + LAN Module 13.2)
+// ハードウェア設定 (Core2 + LAN Module 13.2 + USB Module)
 // -------------------------------------------------
 const int PIN_SPI_SCK  = 18;
 const int PIN_SPI_MISO = 38;
@@ -13,6 +13,9 @@ const int PIN_SPI_MOSI = 23;
 const int PIN_ETH_CS   = 33; // ワイヤー接続 (G33)
 const int PIN_ETH_RST  = 0;  // ジャンパ接続 (G0)
 const int PIN_ETH_INT  = 35; 
+
+// ★追加: USBモジュールのCSピン定義
+const int PIN_USB_CS   = 19; 
 
 // -------------------------------------------------
 // ネットワーク設定 (固定IP)
@@ -30,17 +33,32 @@ char packetBuffer[UDP_TX_PACKET_MAX_SIZE]; // 受信バッファ
 
 void setup() {
     auto cfg = M5.config();
+    
+    // ★追加: 競合する内蔵機能の無効化
+    cfg.internal_spk = false; // G0 (LAN RST用)
+    cfg.internal_mic = false; // G34 (USB INT用)
     M5.begin(cfg);
 
-    // リセット動作
+    // ★追加: 外部電源(5V)のONとチップ起動待ち
+    M5.Power.setExtOutput(true);
+    delay(2000);
+
+    // ★追加: 使わないものも含めて全CSピンをHIGHにして通信を遮断
+    pinMode(PIN_ETH_CS, OUTPUT);
+    digitalWrite(PIN_ETH_CS, HIGH);
+    pinMode(PIN_USB_CS, OUTPUT);
+    digitalWrite(PIN_USB_CS, HIGH);
+
+    // SPIバス初期化
+    SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, -1);
+    Ethernet.init(PIN_ETH_CS);
+
+    // LANモジュールのハードウェアリセット動作
     pinMode(PIN_ETH_RST, OUTPUT);
     digitalWrite(PIN_ETH_RST, LOW);
     delay(100);
     digitalWrite(PIN_ETH_RST, HIGH);
     delay(200);
-
-    SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, -1);
-    Ethernet.init(PIN_ETH_CS);
 
     M5.Display.setTextSize(2);
     M5.Display.println("Direct Link Test");
@@ -70,12 +88,10 @@ void loop() {
         Udp.read(packetBuffer, UDP_TX_PACKET_MAX_SIZE);
 
         // --------------------------------------------------
-        // 画面表示の更新処理 (ここを修正)
+        // 画面表示の更新処理
         // --------------------------------------------------
         
         // 1. 文字を表示するエリアを黒で塗りつぶして消す
-        // 引数: (x, y, 幅, 高さ, 色)
-        // Core2の横幅は320px。文字サイズ2なので高さ30pxほど確保すれば十分です
         M5.Display.fillRect(0, 100, 320, 30, BLACK); 
 
         // 2. カーソル位置をリセットして書き込む

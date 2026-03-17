@@ -11,6 +11,9 @@ const int PIN_SPI_MOSI = 23;
 const int PIN_ETH_CS   = 33; // ワイヤー接続
 const int PIN_ETH_RST  = 0;  // ジャンパ接続
 
+// ★追加: USBモジュールのCSピン
+const int PIN_USB_CS   = 19; 
+
 // W5500 Commands
 const uint8_t W5500_COMMON_REG_BLOCK = 0x00;
 const uint8_t W5500_READ_OP          = 0x00; // Read Access
@@ -19,7 +22,15 @@ const uint8_t W5500_VERSIONR_ADDR_L  = 0x39; // Version Register Address
 
 void setup() {
     auto cfg = M5.config();
+    
+    // 内蔵機能の無効化（スピーカーG0, マイクG34の使用を解除）
+    cfg.internal_spk = false;
+    cfg.internal_mic = false;
     M5.begin(cfg);
+
+    // 外部電源のONと待機（すでに解決済みのアプローチ）
+    M5.Power.setExtOutput(true);
+    delay(2000); 
 
     M5.Display.setTextSize(2);
     M5.Display.println("SPI Raw Test");
@@ -32,7 +43,11 @@ void setup() {
     
     // 2. ピン設定
     pinMode(PIN_ETH_CS, OUTPUT);
-    digitalWrite(PIN_ETH_CS, HIGH); // Disable CS initially
+    digitalWrite(PIN_ETH_CS, HIGH); // Disable LAN CS initially
+
+    // ★追加: USBモジュールのCSをHIGHにして通信ラインを妨害させない★
+    pinMode(PIN_USB_CS, OUTPUT);
+    digitalWrite(PIN_USB_CS, HIGH); // Disable USB CS initially
 
     pinMode(PIN_ETH_RST, OUTPUT);
     
